@@ -1,0 +1,179 @@
+import Foundation
+import RestezCore
+
+// A check runner, not a test framework: this machine has command line tools
+// only, so XCTest is not available. Same assertions, plain exit code.
+
+var failures = 0
+var checks = 0
+
+func check(_ passed: Bool, _ what: String, line: Int = #line) {
+    checks += 1
+    if !passed {
+        failures += 1
+        print("FAIL line \(line): \(what)")
+    }
+}
+
+func checkEqual(_ a: Double, _ b: Double, _ what: String, line: Int = #line) {
+    check(abs(a - b) < 0.001, "\(what) — got \(a), expected \(b)", line: line)
+}
+
+func checkEqual<T: Equatable>(_ a: T, _ b: T, _ what: String, line: Int = #line) {
+    check(a == b, "\(what) — got \(a), expected \(b)", line: line)
+}
+
+// MARK: - Countdown
+
+do {
+    var c = Countdown(interval: 60)
+    c.start(at: 0)
+    c.tick(at: 10)
+    checkEqual(c.remaining, 50, "ticks down while running")
+}
+
+do {
+    var c = Countdown(interval: 5)
+    c.start(at: 0)
+    c.tick(at: 99)
+    checkEqual(c.remaining, 0, "stops at zero")
+    check(c.isFinished, "reports finished")
+}
+
+do {
+    var c = Countdown(interval: 60)
+    c.start(at: 0)
+    c.tick(at: 20)
+    c.pause()
+    c.tick(at: 9_000)
+    checkEqual(c.remaining, 40, "paused time does not count")
+    c.resume(at: 9_000)
+    c.tick(at: 9_010)
+    checkEqual(c.remaining, 30, "resumes where it stopped")
+}
+
+do {
+    var c = Countdown(interval: 1)
+    c.pause()
+    c.tick(at: 10_000)
+    checkEqual(c.remaining, 1, "a paused countdown never fires")
+}
+
+do {
+    var c = Countdown(interval: 60)
+    c.start(at: 100)
+    c.tick(at: 50)
+    checkEqual(c.remaining, 60, "backwards clock is ignored")
+}
+
+do {
+    var c = Countdown(interval: 1)
+    c.start(at: 0)
+    c.tick(at: 5)
+    c.resume(at: 10)
+    check(!c.isRunning, "an empty countdown does not resume")
+}
+
+do {
+    var c = Countdown(interval: 60)
+    c.start(at: 0)
+    c.tick(at: 59)
+    c.reset(to: 20)
+    checkEqual(c.remaining, 20, "reset restores the interval")
+    check(!c.isRunning, "reset stops the clock")
+}
+
+// MARK: - Wording
+
+checkEqual(ClockText.minutesLeft(20 * 60), "20", "20 minutes reads 20")
+checkEqual(ClockText.minutesLeft(19 * 60 + 1), "20", "rounds up so it never reads 19 early")
+checkEqual(ClockText.minutesLeft(19 * 60), "19", "exact minute reads 19")
+checkEqual(ClockText.minutesLeft(0.2), "1", "last second still reads 1")
+checkEqual(ClockText.minutesLeft(0), "0", "zero reads 0")
+
+checkEqual(ClockText.countdown(47), "0:47", "countdown format")
+checkEqual(ClockText.countdown(60), "1:00", "full minute countdown format")
+checkEqual(ClockText.countdown(0), "0:00", "zero countdown format")
+
+checkEqual(ClockText.length(1), "1 minute", "singular minute")
+checkEqual(ClockText.length(5), "5 minutes", "plural minutes")
+
+// MARK: - Rotation
+
+do {
+    var rotator = Rotator(["a", "b", "c", "d"])
+    var previous: String?
+    var repeats = 0
+    for _ in 0..<200 {
+        let next = rotator.next()
+        if next == previous { repeats += 1 }
+        previous = next
+    }
+    checkEqual(repeats, 0, "no line repeats back to back")
+}
+
+do {
+    var rotator = Rotator(["only"])
+    checkEqual(rotator.next(), "only", "single line pool")
+    checkEqual(rotator.next(), "only", "single line pool repeats by necessity")
+}
+
+do {
+    var rotator = Rotator(["a", "b", "c", "d", "e"])
+    var seen = Set<String>()
+    for _ in 0..<5 { seen.insert(rotator.next()) }
+    checkEqual(seen.count, 5, "every line shows up in one round")
+}
+
+// MARK: - Settings
+
+let suiteName = "app.restez.checks"
+UserDefaults.standard.removePersistentDomain(forName: suiteName)
+let defaults = UserDefaults(suiteName: suiteName)!
+
+do {
+    let settings = Settings(defaults: defaults)
+    checkEqual(settings.breakIntervalMinutes, 20, "default break interval")
+    checkEqual(settings.breakLengthMinutes, 1, "default break length")
+    checkEqual(settings.postureIntervalMinutes, 5, "default posture interval")
+    check(!settings.paused, "not paused by default")
+    check(settings.bellEnabled, "bell on by default")
+    check(settings.startAtLogin, "starts at login by default")
+}
+
+do {
+    let first = Settings(defaults: defaults)
+    first.breakIntervalMinutes = 10
+    first.breakLengthMinutes = 4
+    first.postureIntervalMinutes = 10
+    first.paused = true
+    first.bellEnabled = false
+
+    let second = Settings(defaults: defaults)
+    checkEqual(second.breakIntervalMinutes, 10, "interval survives a relaunch")
+    checkEqual(second.breakLengthMinutes, 4, "length survives a relaunch")
+    checkEqual(second.postureIntervalMinutes, 10, "posture survives a relaunch")
+    check(second.paused, "pause survives a relaunch")
+    check(!second.bellEnabled, "bell choice survives a relaunch")
+}
+
+do {
+    defaults.set(7, forKey: Settings.Key.breakInterval)
+    defaults.set(0, forKey: Settings.Key.breakLength)
+    let settings = Settings(defaults: defaults)
+    check(Settings.breakIntervals.contains(settings.breakIntervalMinutes), "off-ladder interval snaps")
+    check(Settings.breakLengths.contains(settings.breakLengthMinutes), "off-ladder length snaps")
+}
+
+do {
+    UserDefaults.standard.removePersistentDomain(forName: suiteName)
+    let settings = Settings(defaults: UserDefaults(suiteName: suiteName)!)
+    checkEqual(settings.breakInterval, 20 * 60, "interval in seconds")
+    checkEqual(settings.breakLength, 60, "length in seconds")
+    checkEqual(settings.postureInterval, 5 * 60, "posture in seconds")
+}
+
+UserDefaults.standard.removePersistentDomain(forName: suiteName)
+
+print("\(checks) checks, \(failures) failures")
+exit(failures == 0 ? 0 : 1)
