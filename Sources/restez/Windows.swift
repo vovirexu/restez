@@ -144,14 +144,16 @@ final class PostureWindow {
     private static let untouchedLifetime: TimeInterval = 120
 
     private let panel = GlassPanel(size: NSSize(width: 320, height: 60))
-    private let model = PostureModel()
+    private var model = PostureModel(message: "")
     private var host: FirstMouseHostingView<PostureView>
     private var fadeWork: DispatchWorkItem?
+    private var generation = 0
     private(set) var isVisible = false
     var onDismiss: (() -> Void)?
 
     init() {
         host = FirstMouseHostingView(rootView: PostureView(model: model))
+        panel.hasShadow = false
         panel.contentView = host
         host.onMouseDown = { [weak self] in
             self?.dismiss()
@@ -159,10 +161,11 @@ final class PostureWindow {
     }
 
     func show(message: String) {
-        model.message = message
-        model.glow = false
-        // A fresh root view forces SwiftUI to lay out the new string before we
-        // ask for its size; otherwise the panel keeps the previous, shorter one.
+        generation += 1
+        let mine = generation
+        // Brand new model and view every time: no animation or text from the
+        // previous reminder can carry over and ghost into this one.
+        model = PostureModel(message: message)
         host.rootView = PostureView(model: model)
         host.layoutSubtreeIfNeeded()
         panel.setContentSize(host.fittingSize)
@@ -180,7 +183,8 @@ final class PostureWindow {
         }
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
-            self?.model.glow = true
+            guard let self, self.generation == mine else { return }
+            self.model.glow = true
         }
 
         fadeWork?.cancel()
@@ -197,12 +201,15 @@ final class PostureWindow {
         fadeWork?.cancel()
         fadeWork = nil
 
+        let mine = generation
         NSAnimationContext.runAnimationGroup({ context in
-            context.duration = 0.4
+            context.duration = 0.16
             context.timingFunction = CAMediaTimingFunction(name: .easeIn)
             panel.animator().alphaValue = 0
         }, completionHandler: { [weak self] in
-            self?.panel.orderOut(nil)
+            // A newer pill may have taken over the window meanwhile.
+            guard let self, self.generation == mine, !self.isVisible else { return }
+            self.panel.orderOut(nil)
         })
 
         onDismiss?()
@@ -227,14 +234,14 @@ final class PostureWindow {
         let top: CGFloat = notchInset > 0
             ? screen.frame.maxY - notchInset
             : screen.visibleFrame.maxY
-        let gap: CGFloat = 10
-        // The pill's own transparent margin exists for its shadow; cancel it
-        // so the visible glass sits the gap below the menu bar.
-        let shadowMargin: CGFloat = 12
+        let gap: CGFloat = 16
+        // The room the dot's own shadow needs, cancelled here so the visible
+        // pill sits the gap below the menu bar.
+        let haloMargin: CGFloat = 14
 
         return NSRect(
             x: screen.frame.midX - size.width / 2,
-            y: top - gap - size.height + shadowMargin,
+            y: top - gap - size.height + haloMargin,
             width: size.width,
             height: size.height
         )

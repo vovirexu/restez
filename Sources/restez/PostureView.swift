@@ -1,8 +1,12 @@
 import SwiftUI
 
 final class PostureModel: ObservableObject {
-    @Published var message: String = ""
+    let message: String
     @Published var glow: Bool = false
+
+    init(message: String) {
+        self.message = message
+    }
 }
 
 struct PostureView: View {
@@ -20,7 +24,13 @@ struct PostureView: View {
             Circle()
                 .fill(Self.dot)
                 .frame(width: 9, height: 9)
-                .shadow(color: Self.dot.opacity(0.85), radius: 5)
+                .shadow(color: Self.dot.opacity(model.glow ? 0.95 : 0.45), radius: model.glow ? 6 : 3)
+                .scaleEffect(model.glow ? 1.18 : 1.0)
+                .brightness(model.glow ? 0.16 : 0)
+                .animation(
+                    reduceMotion ? nil : .easeInOut(duration: 2.6).repeatForever(autoreverses: true),
+                    value: model.glow
+                )
             Text(model.message)
                 .font(.system(size: 14, weight: .medium))
                 .lineLimit(1)
@@ -28,19 +38,7 @@ struct PostureView: View {
         .padding(.horizontal, 20)
         .padding(.vertical, 13)
         .glassEffect(.regular, in: .capsule)
-        .overlay {
-            // A slow breath of light on the rim: enough to notice sideways,
-            // quiet enough to ignore. Never moves the pill itself.
-            if !reduceMotion {
-                Capsule()
-                    .strokeBorder(Color.white.opacity(model.glow ? 0.55 : 0.10), lineWidth: 1.5)
-                    .blur(radius: 3)
-                    .scaleEffect(model.glow ? 1.016 : 1.0)
-                    .allowsHitTesting(false)
-            }
-        }
-        .animation(.easeInOut(duration: 2.6).repeatForever(autoreverses: true), value: model.glow)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
     }
 }
