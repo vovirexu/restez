@@ -116,6 +116,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         for entry in postureItems {
             entry.state = entry.tag == settings.postureIntervalMinutes ? .on : .off
         }
+        bellItem.attributedTitle = nil
+        loginItem.attributedTitle = nil
         bellItem.state = settings.bellEnabled ? .on : .off
         loginItem.state = settings.startAtLogin ? .on : .off
         pauseItem.title = settings.paused ? "Resume reminders" : "Pause reminders"
