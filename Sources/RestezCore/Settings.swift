@@ -10,6 +10,7 @@ public final class Settings {
         public static let paused = "paused"
         public static let bell = "bellEnabled"
         public static let startAtLogin = "startAtLogin"
+        public static let loginAttempted = "loginAttempted"
     }
 
     public static let breakIntervals = [10, 15, 20]
@@ -58,6 +59,13 @@ public final class Settings {
     public var startAtLogin: Bool {
         get { defaults.bool(forKey: Key.startAtLogin) }
         set { defaults.set(newValue, forKey: Key.startAtLogin) }
+    }
+
+    /// True once the app has tried to arm the login item. After that, a login
+    /// item you removed by hand stays removed instead of coming back.
+    public var loginAttempted: Bool {
+        get { defaults.bool(forKey: Key.loginAttempted) }
+        set { defaults.set(newValue, forKey: Key.loginAttempted) }
     }
 
     public var breakInterval: TimeInterval { TimeInterval(breakIntervalMinutes) * 60 }

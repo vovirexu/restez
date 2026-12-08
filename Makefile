@@ -1,6 +1,9 @@
 APP      := restez
 BUNDLE   := restez.app
-IDENTITY ?= Apple Development: mateoppalacios@icloud.com (KXXR96Y993)
+# The first code-signing identity on this Mac. Local use only, so no identity
+# travels in the file; ad-hoc signing when the machine has none.
+IDENTITY ?= $(shell security find-identity -v -p codesigning 2>/dev/null | awk -F'"' 'NF>2{print $$2; exit}')
+SIGN_ID  := $(if $(IDENTITY),$(IDENTITY),-)
 CONFIG   := release
 # Command line tools only: the newer default build system needs Xcode's build
 # specs, so ask for the native one explicitly.
@@ -19,7 +22,7 @@ bundle: build
 	mkdir -p $(BUNDLE)/Contents/MacOS $(BUNDLE)/Contents/Resources
 	cp .build/$(CONFIG)/$(APP) $(BUNDLE)/Contents/MacOS/$(APP)
 	cp Info.plist $(BUNDLE)/Contents/Info.plist
-	codesign --force --sign "$(IDENTITY)" --identifier app.restez $(BUNDLE)
+	codesign --force --sign "$(SIGN_ID)" --identifier app.restez $(BUNDLE)
 
 run: bundle
 	open $(BUNDLE)
@@ -32,9 +35,11 @@ install: bundle
 
 uninstall:
 	-pkill -x $(APP)
+	-launchctl bootout gui/$(shell id -u)/app.restez.login
 	rm -rf /Applications/$(BUNDLE)
 	rm -rf $(BUNDLE)
 	rm -f "$(HOME)/Library/LaunchAgents/app.restez.login.plist"
+	-defaults delete app.restez
 
 clean:
 	rm -rf .build $(BUNDLE)

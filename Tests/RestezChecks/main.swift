@@ -139,6 +139,7 @@ do {
     check(!settings.paused, "not paused by default")
     check(settings.bellEnabled, "bell on by default")
     check(settings.startAtLogin, "starts at login by default")
+    check(!settings.loginAttempted, "login is not attempted before launch")
 }
 
 do {

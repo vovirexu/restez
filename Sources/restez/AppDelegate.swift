@@ -19,7 +19,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var breakRotator = Rotator(Lines.breakTips)
     private var postureRotator = Rotator(Lines.posture)
 
-    private var ticker: Timer?
+    private var wake: Timer?
+    private var activity: NSObjectProtocol?
     private var mode: Mode = .idle
     private var suspended = false
     private var postureVisible = false
@@ -29,7 +30,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var appliedPostureInterval: TimeInterval = 0
     private var demoShort = false
     private var demoPosture = false
-    private var doneSince: TimeInterval?
 
     private var postureInterval: TimeInterval {
         demoPosture ? 6 : settings.postureInterval
@@ -38,7 +38,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: Launch
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        if NSRunningApplication.runningApplications(withBundleIdentifier: "app.restez").count > 1 {
+        // A lock held for the life of the process, not a count of running
+        // copies: two copies starting in the same instant can both see one
+        // another and both stay.
+        guard SingleInstance.claim() else {
             NSApp.terminate(nil)
             return
         }
@@ -49,8 +52,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         status.onPauseToggle = { [weak self] in self?.pauseChanged() }
         status.onBreakNow = { [weak self] in self?.beginBreak() }
         status.onSettingsChanged = { [weak self] in self?.applySettings() }
-        status.onLoginChanged = { enabled in
-            enabled ? LoginItem.enableIfNeeded() : LoginItem.disable()
+        status.onLoginChanged = { [weak self] enabled in
+            if enabled {
+                LoginItem.enableIfNeeded()
+                // Neither path took: say so instead of leaving the tick on.
+                if !LoginItem.isEnabled {
+                    self?.settings.startAtLogin = false
+                }
+            } else {
+                LoginItem.disable()
+            }
         }
 
         breakWindow = BreakWindow()
@@ -67,8 +78,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             untilPosture.start(at: now())
         }
 
+        // Arm the login item once, for an installed copy. After that, a missing
+        // item means you removed it, and it stays removed.
         if settings.startAtLogin {
-            LoginItem.enableIfNeeded()
+            if LoginItem.isEnabled {
+                // Repair a path left behind by a copy that has since moved,
+                // and remember it was armed, so a later removal sticks.
+                LoginItem.enableIfNeeded()
+                settings.loginAttempted = true
+            } else if settings.loginAttempted {
+                settings.startAtLogin = false
+            } else {
+                LoginItem.enableIfNeeded()
+                settings.loginAttempted = LoginItem.isEnabled
+            }
         }
 
         let demo = ProcessInfo.processInfo.environment
@@ -83,7 +106,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             untilPosture.start(at: now())
         }
 
-        startTicking()
+        scheduleNextWake()
         refreshStatus()
     }
 
@@ -93,16 +116,76 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: Heartbeat
 
-    private func startTicking() {
-        let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
+    /// One timer, armed for the next moment something actually changes: a break
+    /// due, a break over, a posture pill, or the minute number in the menu bar.
+    /// Nothing runs in between, and a late wake still reads the right time
+    /// because every countdown is measured from the clock.
+    private func scheduleNextWake() {
+        wake?.invalidate()
+        wake = nil
+        holdActivity(false)
+
+        guard let delay = nextWakeDelay() else { return }
+
+        let timer = Timer(fire: Date(timeIntervalSinceNow: delay), interval: 0, repeats: false) { [weak self] _ in
             self?.tick()
         }
-        timer.tolerance = 0.02
+        timer.tolerance = min(0.25, delay * 0.02)
         RunLoop.main.add(timer, forMode: .common)
-        ticker = timer
+        wake = timer
+        holdActivity(true)
+    }
+
+    private func nextWakeDelay() -> TimeInterval? {
+        switch mode {
+        case .idle:
+            guard !settings.paused, !suspended else { return nil }
+            var delays: [TimeInterval] = []
+            if let due = nextWake(for: untilBreak, labelEvery: 60) {
+                delays.append(due)
+            }
+            if !postureVisible, let due = nextWake(for: untilPosture, labelEvery: .infinity) {
+                delays.append(due)
+            }
+            return delays.min()
+        case .resting:
+            // A break you started by hand runs even while reminders are paused.
+            guard !suspended else { return nil }
+            return nextWake(for: breakTime, labelEvery: 1)
+        case .done:
+            // Demo only: the done card closes itself so a break keeps coming
+            // back for testing without a click.
+            return demoShort ? 4 : nil
+        }
+    }
+
+    /// The sooner of "this countdown finishes" and "the number it feeds
+    /// changes". A period of infinity means only the finish matters.
+    private func nextWake(for countdown: Countdown, labelEvery period: TimeInterval) -> TimeInterval? {
+        guard countdown.isRunning, countdown.remaining > 0 else { return nil }
+        let remaining = countdown.remaining
+        let toBoundary = remaining.truncatingRemainder(dividingBy: period)
+        let toLabel = toBoundary > 0 ? toBoundary : min(period, remaining)
+        return min(remaining, toLabel)
+    }
+
+    /// While a wake is pending, ask not to be napped, or the menu bar number
+    /// and the break itself arrive late. This claims no CPU and allows sleep.
+    private func holdActivity(_ on: Bool) {
+        if on {
+            guard activity == nil else { return }
+            activity = ProcessInfo.processInfo.beginActivity(
+                options: .userInitiatedAllowingIdleSystemSleep,
+                reason: "restez is waiting to remind you"
+            )
+        } else if let activity {
+            ProcessInfo.processInfo.endActivity(activity)
+            self.activity = nil
+        }
     }
 
     private func tick() {
+        wake = nil
         let stamp = now()
 
         switch mode {
@@ -110,7 +193,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             untilBreak.tick(at: stamp)
             untilPosture.tick(at: stamp)
             if untilBreak.isFinished {
-                beginBreak()
+                // A paused app must not open a break by itself.
+                if !settings.paused && !suspended {
+                    beginBreak()
+                }
             } else if untilPosture.isFinished && !postureVisible {
                 showPosture()
             }
@@ -118,26 +204,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             breakTime.tick(at: stamp)
             if breakTime.isFinished {
                 mode = .done
-                breakWindow.showDone()
+                breakWindow.showDone(nextBreakMinutes: settings.breakIntervalMinutes)
                 playEndChime()
             } else {
                 breakWindow.update(remaining: breakTime.remaining, total: breakTotal)
             }
         case .done:
-            // In the demo loop, close by itself so a break keeps coming back
-            // for testing without a click.
+            // Reached only by the demo timer armed in nextWakeDelay().
             if demoShort {
-                if doneSince == nil {
-                    doneSince = stamp
-                } else if stamp - (doneSince ?? stamp) > 4 {
-                    doneSince = nil
-                    endBreak()
-                }
+                endBreak()
             }
-            break
         }
 
         refreshStatus()
+        scheduleNextWake()
     }
 
     private func refreshStatus() {
@@ -175,6 +255,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         playBell()
         refreshStatus()
+        scheduleNextWake()
     }
 
     private func endBreak() {
@@ -190,6 +271,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             untilPosture.start(at: stamp)
         }
         refreshStatus()
+        scheduleNextWake()
     }
 
     private func playBell() {
@@ -215,6 +297,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         postureVisible = true
         untilPosture.pause()
         postureWindow.show(message: postureRotator.next())
+        scheduleNextWake()
     }
 
     private func postureDismissed() {
@@ -224,6 +307,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !settings.paused && !suspended {
             untilPosture.start(at: now())
         }
+        scheduleNextWake()
     }
 
     // MARK: Settings
@@ -250,6 +334,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         refreshStatus()
+        scheduleNextWake()
     }
 
     private func pauseChanged() {
@@ -265,6 +350,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 breakWindow.closeImmediately()
                 mode = .idle
             }
+            // The clock that opened this break is already at zero. Refill it, or
+            // the next wake starts another break while the app is paused.
+            if untilBreak.isFinished {
+                untilBreak.reset(to: demoShort ? 8 : settings.breakInterval)
+            }
         } else if !suspended {
             untilBreak.resume(at: stamp)
             untilPosture.resume(at: stamp)
@@ -274,6 +364,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         refreshStatus()
+        scheduleNextWake()
     }
 
     // MARK: Sleep and lock
@@ -306,6 +397,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         breakTime.pause()
         postureWindow.dismissImmediately()
         postureVisible = false
+        // A break that came due in the same instant must not greet you on wake.
+        if mode == .idle, untilBreak.isFinished {
+            untilBreak.reset(to: demoShort ? 8 : settings.breakInterval)
+        }
+        scheduleNextWake()
     }
 
     @objc private func handleResume() {
@@ -318,6 +414,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if mode == .resting {
             breakTime.resume(at: stamp)
         }
+        scheduleNextWake()
     }
 
     // MARK: Clock

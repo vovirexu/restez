@@ -94,7 +94,7 @@ struct BreakView: View {
                         .frame(width: max(0, geo.size.width * fraction))
                 }
             }
-            .animation(.linear(duration: 0.12), value: fraction)
+            .animation(.linear(duration: 1), value: fraction)
     }
 
     // MARK: Done

@@ -65,6 +65,8 @@ final class BreakWindow {
         model.secondsLeft = totalSeconds
         model.nextBreakMinutes = nextBreakMinutes
         model.isDone = false
+        // A fresh card starts with a full bar, not last break's near-empty one.
+        model.fraction = 1
         model.appeared = false
         model.onBack = onBack
 
@@ -94,7 +96,10 @@ final class BreakWindow {
         model.fraction = fraction
     }
 
-    func showDone() {
+    func showDone(nextBreakMinutes: Int) {
+        // Read the interval now, so the card cannot name a gap that changed
+        // while the break was running.
+        model.nextBreakMinutes = nextBreakMinutes
         model.isDone = true
         // The done body is a little taller. Re-measure and re-center so the card
         // grows around its middle instead of pushing down off center.
@@ -113,7 +118,9 @@ final class BreakWindow {
             context.timingFunction = CAMediaTimingFunction(name: .easeIn)
             panel.animator().alphaValue = 0
         }, completionHandler: { [weak self] in
-            self?.panel.orderOut(nil)
+            // A newer card may have taken the window meanwhile.
+            guard let self, !self.isVisible else { return }
+            self.panel.orderOut(nil)
         })
     }
 

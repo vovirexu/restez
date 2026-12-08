@@ -7,18 +7,28 @@ import ServiceManagement
 enum LoginItem {
     static let agentLabel = "app.restez.login"
 
+    /// On when either path is armed. Asking only the system API said "off"
+    /// while the agent file was installed and working.
     static var isEnabled: Bool {
-        SMAppService.mainApp.status == .enabled
+        SMAppService.mainApp.status == .enabled || hasAgent
+    }
+
+    static var hasAgent: Bool {
+        FileManager.default.fileExists(atPath: agentURL.path)
     }
 
     static func enableIfNeeded() {
+        if hasAgent {
+            // Keep a moved app's path current; a matching path is left alone.
+            writeAgent()
+            return
+        }
         guard !isEnabled else { return }
         do {
             try SMAppService.mainApp.register()
         } catch {
-            writeAgent()
-        }
-        if !isEnabled {
+            // Only a refused registration earns the file fallback. A status
+            // that merely reads "not approved yet" must not arm both paths.
             writeAgent()
         }
     }
@@ -35,6 +45,13 @@ enum LoginItem {
 
     private static func writeAgent() {
         let appPath = Bundle.main.bundlePath
+        // Login is for an installed app, not a build folder: a copy run from a
+        // checkout must not leave a startup entry behind that outlives it. The
+        // path also has to be a bundle, or `open -a` would open a Finder window.
+        guard appPath.hasSuffix(".app"), appPath.contains("/Applications/") else { return }
+        // Same app in the same place: no rewrite on every launch.
+        if recordedAppPath() == appPath { return }
+
         let plist: [String: Any] = [
             "Label": agentLabel,
             "ProgramArguments": ["/usr/bin/open", "-a", appPath],
@@ -49,7 +66,23 @@ enum LoginItem {
             withIntermediateDirectories: true
         )
         try? data.write(to: agentURL, options: .atomic)
+        // A file that launches programs is readable by you alone.
+        try? FileManager.default.setAttributes(
+            [.posixPermissions: 0o600],
+            ofItemAtPath: agentURL.path
+        )
+        // Reload, so a changed path takes effect now rather than next login.
+        _ = run("/bin/launchctl", ["bootout", "gui/\(getuid())", agentURL.path])
         _ = run("/bin/launchctl", ["bootstrap", "gui/\(getuid())", agentURL.path])
+    }
+
+    private static func recordedAppPath() -> String? {
+        guard let data = try? Data(contentsOf: agentURL),
+              let object = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil),
+              let plist = object as? [String: Any],
+              let arguments = plist["ProgramArguments"] as? [String]
+        else { return nil }
+        return arguments.last
     }
 
     private static func removeAgent() {
