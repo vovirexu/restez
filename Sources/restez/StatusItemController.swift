@@ -8,13 +8,15 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let settings: Settings
     private let menu = NSMenu()
 
-    private let headerItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private var breakIntervalItems: [NSMenuItem] = []
     private var breakLengthItems: [NSMenuItem] = []
     private var postureItems: [NSMenuItem] = []
     private let pauseItem = NSMenuItem(title: "Pause reminders", action: nil, keyEquivalent: "")
     private let bellItem = NSMenuItem(title: "Bell at break", action: nil, keyEquivalent: "")
     private let loginItem = NSMenuItem(title: "Start at login", action: nil, keyEquivalent: "")
+    private var breakRoot: NSMenuItem?
+    private var lengthRoot: NSMenuItem?
+    private var postureRoot: NSMenuItem?
 
     var onPauseToggle: (() -> Void)?
     var onBreakNow: (() -> Void)?
@@ -55,16 +57,15 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.delegate = self
         menu.autoenablesItems = false
 
-        headerItem.isEnabled = false
-        menu.addItem(headerItem)
-        menu.addItem(.separator())
-
-        menu.addItem(submenu(title: "Break every", values: Settings.breakIntervals,
-                            action: #selector(pickBreakInterval(_:)), into: &breakIntervalItems))
-        menu.addItem(submenu(title: "Break length", values: Settings.breakLengths,
-                            action: #selector(pickBreakLength(_:)), into: &breakLengthItems))
-        menu.addItem(submenu(title: "Posture check", values: Settings.postureIntervals,
-                            action: #selector(pickPostureInterval(_:)), into: &postureItems))
+        breakRoot = submenu(title: "Break every", values: Settings.breakIntervals,
+                            action: #selector(pickBreakInterval(_:)), into: &breakIntervalItems)
+        lengthRoot = submenu(title: "Break length", values: Settings.breakLengths,
+                             action: #selector(pickBreakLength(_:)), into: &breakLengthItems)
+        postureRoot = submenu(title: "Posture check", values: Settings.postureIntervals,
+                              action: #selector(pickPostureInterval(_:)), into: &postureItems)
+        for root in [breakRoot, lengthRoot, postureRoot].compactMap({ $0 }) {
+            menu.addItem(root)
+        }
         menu.addItem(.separator())
 
         bellItem.target = self
@@ -118,13 +119,31 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         bellItem.state = settings.bellEnabled ? .on : .off
         loginItem.state = settings.startAtLogin ? .on : .off
         pauseItem.title = settings.paused ? "Resume reminders" : "Pause reminders"
-        headerItem.title = headerText
+
+        breakRoot?.attributedTitle = valueTitle(
+            "Break every", value: "\(settings.breakIntervalMinutes) min"
+        )
+        lengthRoot?.attributedTitle = valueTitle(
+            "Break length", value: "\(settings.breakLengthMinutes) min"
+        )
+        postureRoot?.attributedTitle = valueTitle(
+            "Posture check", value: "\(settings.postureIntervalMinutes) min"
+        )
     }
 
-    private var headerText: String {
-        if settings.paused { return "Paused" }
-        return "Break every \(settings.breakIntervalMinutes) minutes · "
-            + "rest \(ClockText.length(settings.breakLengthMinutes))"
+    /// Menu row with its current value trailing in a quieter colour, so the
+    /// setting reads at a glance without a header line.
+    private func valueTitle(_ title: String, value: String) -> NSAttributedString {
+        let font = NSFont.menuFont(ofSize: 0)
+        let result = NSMutableAttributedString(
+            string: title + "  ",
+            attributes: [.font: font, .foregroundColor: NSColor.labelColor]
+        )
+        result.append(NSAttributedString(
+            string: value,
+            attributes: [.font: font, .foregroundColor: NSColor.secondaryLabelColor]
+        ))
+        return result
     }
 
     // MARK: Actions
