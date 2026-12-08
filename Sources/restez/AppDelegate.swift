@@ -29,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var appliedPostureInterval: TimeInterval = 0
     private var demoShort = false
     private var demoPosture = false
+    private var doneSince: TimeInterval?
 
     private var postureInterval: TimeInterval {
         demoPosture ? 6 : settings.postureInterval
@@ -123,6 +124,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 breakWindow.update(remaining: breakTime.remaining, total: breakTotal)
             }
         case .done:
+            // In the demo loop, close by itself so a break keeps coming back
+            // for testing without a click.
+            if demoShort {
+                if doneSince == nil {
+                    doneSince = stamp
+                } else if stamp - (doneSince ?? stamp) > 4 {
+                    doneSince = nil
+                    endBreak()
+                }
+            }
             break
         }
 
@@ -172,7 +183,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         mode = .idle
 
         let stamp = now()
-        untilBreak.reset(to: settings.breakInterval)
+        untilBreak.reset(to: demoShort ? 8 : settings.breakInterval)
         untilPosture.reset(to: postureInterval)
         if !settings.paused && !suspended {
             untilBreak.start(at: stamp)
@@ -185,6 +196,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard settings.bellEnabled, let bell = NSSound(named: "Glass") else { return }
         bell.volume = 0.85
         bell.play()
+        FileHandle.standardError.write(Data("restez: start bell\n".utf8))
     }
 
     /// Called when the break minute ends, while the user is looking away from
