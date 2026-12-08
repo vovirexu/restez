@@ -118,6 +118,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if breakTime.isFinished {
                 mode = .done
                 breakWindow.showDone()
+                playEndChime()
             } else {
                 breakWindow.update(remaining: breakTime.remaining, total: breakTotal)
             }
@@ -148,7 +149,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         postureWindow.dismissImmediately()
         postureVisible = false
 
-        let length = demoShort ? 12 : settings.breakLength
+        let length = demoShort ? 5 : settings.breakLength
         breakTotal = length
         breakTime.reset(to: length)
         breakTime.start(at: now())
@@ -182,8 +183,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func playBell() {
         guard settings.bellEnabled, let bell = NSSound(named: "Glass") else { return }
-        bell.volume = 0.5
+        bell.volume = 0.85
         bell.play()
+    }
+
+    /// Called when the break minute ends, while the user is looking away from
+    /// the screen. Brighter than a tick, so it cuts through a room.
+    private func playEndChime() {
+        guard settings.bellEnabled, let chime = NSSound(named: "Hero") else { return }
+        chime.volume = 0.85
+        chime.play()
+        FileHandle.standardError.write(Data("restez: end chime\n".utf8))
     }
 
     // MARK: Posture
