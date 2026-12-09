@@ -21,7 +21,7 @@ jobs:
         run: make test
 
       - name: Build the zip
-        run: make dist
+        run: make dist VERSION="${GITHUB_REF_NAME#v}"
 
       - name: Publish the release
         uses: softprops/action-gh-release@v2

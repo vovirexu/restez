@@ -179,5 +179,18 @@ do {
 
 UserDefaults.standard.removePersistentDomain(forName: suiteName)
 
+// MARK: - Versions
+
+do {
+    check(VersionText.isNewer("1.2.0", than: "1.1.9"), "newer minor wins")
+    check(VersionText.isNewer("v2.0", than: "1.9.9"), "leading v is ignored")
+    check(!VersionText.isNewer("1.0", than: "1.0.0"), "trailing zeros do not make it newer")
+    check(VersionText.same("v1.0", "1.0.0"), "same version with a tag prefix")
+    check(VersionText.isNewer("1.10.0", than: "1.9.0"), "double digits compare as numbers")
+    check(!VersionText.isNewer("1.0.0", than: "1.0.1"), "older loses")
+    check(!VersionText.isNewer("v1.0.0", than: "1.0.0"), "equal is not newer")
+    check(VersionText.isNewer("1.1", than: "notanumber"), "garbage reads as zero")
+}
+
 print("\(checks) checks, \(failures) failures")
 exit(failures == 0 ? 0 : 1)

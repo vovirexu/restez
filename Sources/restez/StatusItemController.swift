@@ -11,6 +11,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private var breakIntervalItems: [NSMenuItem] = []
     private var breakLengthItems: [NSMenuItem] = []
     private var postureItems: [NSMenuItem] = []
+    private let updateItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let pauseItem = NSMenuItem(title: "Pause reminders", action: nil, keyEquivalent: "")
     private let bellItem = NSMenuItem(title: "Bell at break", action: nil, keyEquivalent: "")
     private let allDesktopsItem = NSMenuItem(title: "Show on all desktops", action: nil, keyEquivalent: "")
@@ -23,6 +24,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     var onBreakNow: (() -> Void)?
     var onSettingsChanged: (() -> Void)?
     var onLoginChanged: ((Bool) -> Void)?
+    var onUpdateRequested: (() -> Void)?
 
     init(settings: Settings) {
         self.settings = settings
@@ -50,6 +52,13 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         guard let button = item.button, button.title != text else { return }
         button.title = text
         button.appearsDisabled = paused
+    }
+
+    /// The version and update state, last row before Quit.
+    func setUpdate(title: String, enabled: Bool, tooltip: String?) {
+        updateItem.title = title
+        updateItem.isEnabled = enabled
+        updateItem.toolTip = tooltip
     }
 
     // MARK: Menu
@@ -89,6 +98,11 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         pauseItem.target = self
         pauseItem.action = #selector(togglePause)
         menu.addItem(pauseItem)
+        menu.addItem(.separator())
+
+        updateItem.target = self
+        updateItem.action = #selector(requestUpdate)
+        menu.addItem(updateItem)
         menu.addItem(.separator())
 
         let quit = NSMenuItem(title: "Quit restez", action: #selector(quit), keyEquivalent: "q")
@@ -193,6 +207,10 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     @objc private func togglePause() {
         settings.paused.toggle()
         onPauseToggle?()
+    }
+
+    @objc private func requestUpdate() {
+        onUpdateRequested?()
     }
 
     @objc private func quit() {

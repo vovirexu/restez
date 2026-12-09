@@ -19,7 +19,7 @@ macOS 26 or later. One line in Terminal, nothing else to install:
 curl -fsSL https://raw.githubusercontent.com/vovirexu/restez/main/install.sh | sh
 ```
 
-It downloads the latest release, puts `restez.app` in Applications and opens it. Run the same line to update. If macOS asks the first time, right-click the app and choose Open.
+It downloads the latest release, puts `restez.app` in Applications and opens it. From then on the app updates itself from its menu. If macOS asks the first time, right-click the app and choose Open.
 
 To uninstall, turn off **Start at login** in its menu, then drag `restez.app` from Applications to the Trash.
 
@@ -40,7 +40,8 @@ make install
 - **Break card.** Centered on the screen your pointer is on, above normal windows, on every desktop by default. One tip from a rotation of ten, a countdown and a thin progress line. No close button, no Escape, no keyboard focus.
 - **Posture pill.** A glass capsule under the notch, one short line, a warm dot breathing underneath.
 - **Sleep and lock.** Both countdowns pause. Nothing is used up while you are away, and a break never greets you the second you unlock.
-- **Quiet.** No notifications, no network calls, no analytics, no Dock icon.
+- **Updates itself.** The last row of the menu shows the version. When a newer release exists it reads **Update available**, and one click installs it, checks the download against its SHA-256, and restarts the app.
+- **Quiet.** No notifications, no analytics, no Dock icon. The only network call is the update check, every six hours.
 
 ## Settings
 

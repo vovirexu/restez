@@ -9,7 +9,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private let settings = Settings()
+    private let updater = Updater()
     private var status: StatusItemController!
+    private var updateTimer: Timer?
     private var breakWindow: BreakWindow!
     private var postureWindow: PostureWindow!
 
@@ -109,10 +111,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         scheduleNextWake()
         refreshStatus()
+
+        status.onUpdateRequested = { [weak self] in self?.updater.act() }
+        updater.onChange = { [weak self] in self?.refreshUpdateRow() }
+        refreshUpdateRow()
+        startUpdateChecks()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
+    }
+
+    // MARK: Updates
+
+    private func startUpdateChecks() {
+        // Let the app settle, then look once and every six hours after.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            guard let self else { return }
+            self.updater.check()
+
+            let timer = Timer(timeInterval: 6 * 60 * 60, repeats: true) { [weak self] _ in
+                self?.updater.check()
+            }
+            timer.tolerance = 10 * 60
+            RunLoop.main.add(timer, forMode: .common)
+            self.updateTimer = timer
+        }
+    }
+
+    private func refreshUpdateRow() {
+        status.setUpdate(
+            title: updater.menuTitle,
+            enabled: updater.canAct,
+            tooltip: updater.menuTooltip
+        )
     }
 
     // MARK: Heartbeat

@@ -5,6 +5,8 @@ BUNDLE   := restez.app
 IDENTITY ?= $(shell security find-identity -v -p codesigning 2>/dev/null | awk -F'"' 'NF>2{print $$2; exit}')
 SIGN_ID  := $(if $(IDENTITY),$(IDENTITY),-)
 CONFIG   := release
+# Optional: make dist VERSION=1.1.0 stamps the bundle without touching the plist.
+VERSION  ?=
 # Command line tools only: the newer default build system needs Xcode's build
 # specs, so ask for the native one explicitly.
 SPM      := swift build --build-system native
@@ -44,6 +46,10 @@ dist:
 	mkdir -p $(BUNDLE)/Contents/MacOS $(BUNDLE)/Contents/Resources
 	cp dist/$(APP) $(BUNDLE)/Contents/MacOS/$(APP)
 	cp Info.plist $(BUNDLE)/Contents/Info.plist
+	@if [ -n "$(VERSION)" ]; then \
+		/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $(VERSION)" $(BUNDLE)/Contents/Info.plist; \
+		/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $(VERSION)" $(BUNDLE)/Contents/Info.plist; \
+	fi
 	codesign --force --sign - --identifier app.restez $(BUNDLE)
 	ditto -c -k --keepParent $(BUNDLE) dist/restez.zip
 	@echo "dist/restez.zip ready"
