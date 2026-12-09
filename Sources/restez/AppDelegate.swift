@@ -67,6 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         breakWindow = BreakWindow()
         postureWindow = PostureWindow()
         postureWindow.onDismiss = { [weak self] in self?.postureDismissed() }
+        applySpaceOption()
 
         appliedBreakInterval = settings.breakInterval
         appliedPostureInterval = settings.postureInterval
@@ -312,8 +313,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: Settings
 
+    /// One option for the whole app: both reminders follow every desktop, or
+    /// only the one you are on.
+    private func applySpaceOption() {
+        breakWindow.showOnAllDesktops = settings.showOnAllDesktops
+        postureWindow.showOnAllDesktops = settings.showOnAllDesktops
+    }
+
     private func applySettings() {
         let stamp = now()
+
+        applySpaceOption()
 
         if appliedBreakInterval != settings.breakInterval {
             appliedBreakInterval = settings.breakInterval

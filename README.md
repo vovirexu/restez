@@ -27,11 +27,14 @@ project, no dependencies.
   dismisses it; an untouched pill fades after two minutes.
 - **Sleep and lock pause both countdowns.** Nothing is used up while you are
   away, and a break never greets you the second you unlock.
+- **Every desktop.** Both reminders stay with you when you switch desktops.
+  Untick "Show on all desktops" to keep them on the one you were on.
 
 ## Settings
 
 Live in the right-click menu: break every 10/15/20 minutes, rest 1–5 minutes,
-posture check 3/5/10 minutes, bell on/off, start at login, pause, quit.
+posture check 3/5/10 minutes, bell on/off, show on all desktops, start at
+login, pause, quit.
 
 Break every 20 · rest 1 minute · posture 5 are the defaults.
 

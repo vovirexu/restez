@@ -9,6 +9,7 @@ public final class Settings {
         public static let postureInterval = "postureIntervalMinutes"
         public static let paused = "paused"
         public static let bell = "bellEnabled"
+        public static let allDesktops = "showOnAllDesktops"
         public static let startAtLogin = "startAtLogin"
         public static let loginAttempted = "loginAttempted"
     }
@@ -27,6 +28,7 @@ public final class Settings {
             Key.postureInterval: 5,
             Key.paused: false,
             Key.bell: true,
+            Key.allDesktops: true,
             Key.startAtLogin: true
         ])
     }
@@ -54,6 +56,13 @@ public final class Settings {
     public var bellEnabled: Bool {
         get { defaults.bool(forKey: Key.bell) }
         set { defaults.set(newValue, forKey: Key.bell) }
+    }
+
+    /// True: reminders appear on every desktop. False: only on the one you are
+    /// on when they arrive.
+    public var showOnAllDesktops: Bool {
+        get { defaults.bool(forKey: Key.allDesktops) }
+        set { defaults.set(newValue, forKey: Key.allDesktops) }
     }
 
     public var startAtLogin: Bool {

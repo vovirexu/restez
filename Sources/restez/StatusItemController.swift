@@ -13,6 +13,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private var postureItems: [NSMenuItem] = []
     private let pauseItem = NSMenuItem(title: "Pause reminders", action: nil, keyEquivalent: "")
     private let bellItem = NSMenuItem(title: "Bell at break", action: nil, keyEquivalent: "")
+    private let allDesktopsItem = NSMenuItem(title: "Show on all desktops", action: nil, keyEquivalent: "")
     private let loginItem = NSMenuItem(title: "Start at login", action: nil, keyEquivalent: "")
     private var breakRoot: NSMenuItem?
     private var lengthRoot: NSMenuItem?
@@ -68,6 +69,10 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         }
         menu.addItem(.separator())
 
+        allDesktopsItem.target = self
+        allDesktopsItem.action = #selector(toggleAllDesktops)
+        menu.addItem(allDesktopsItem)
+
         bellItem.target = self
         bellItem.action = #selector(toggleBell)
         menu.addItem(bellItem)
@@ -119,6 +124,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         bellItem.attributedTitle = nil
         loginItem.attributedTitle = nil
         bellItem.state = settings.bellEnabled ? .on : .off
+        allDesktopsItem.state = settings.showOnAllDesktops ? .on : .off
         loginItem.state = settings.startAtLogin ? .on : .off
         pauseItem.title = settings.paused ? "Resume reminders" : "Pause reminders"
 
@@ -167,6 +173,11 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     @objc private func toggleBell() {
         settings.bellEnabled.toggle()
+    }
+
+    @objc private func toggleAllDesktops() {
+        settings.showOnAllDesktops.toggle()
+        onSettingsChanged?()
     }
 
     @objc private func toggleLogin() {

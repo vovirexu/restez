@@ -21,6 +21,12 @@ final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
 /// Space, above normal windows, cannot be closed from the title bar because
 /// it has none.
 class GlassPanel: NSPanel {
+    /// Every desktop, or only the one you are on when the panel appears.
+    private static let everywhere: NSWindow.CollectionBehavior =
+        [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+    private static let hereOnly: NSWindow.CollectionBehavior =
+        [.moveToActiveSpace, .fullScreenAuxiliary, .ignoresCycle]
+
     init(size: NSSize) {
         super.init(
             contentRect: NSRect(origin: .zero, size: size),
@@ -30,7 +36,7 @@ class GlassPanel: NSPanel {
         )
         isFloatingPanel = true
         level = .statusBar
-        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        collectionBehavior = Self.hereOnly
         backgroundColor = .clear
         isOpaque = false
         hasShadow = true
@@ -43,6 +49,26 @@ class GlassPanel: NSPanel {
 
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
+
+    /// Orders the panel in on the desktop you are looking at, then widens it to
+    /// every desktop when asked. Tahoe can pin a panel ordered in from another
+    /// desktop to that desktop's space even when it is told to join all of
+    /// them, so it is placed on the current one first and widened right after.
+    func present(onEveryDesktop: Bool) {
+        collectionBehavior = Self.hereOnly
+        orderFrontRegardless()
+        guard onEveryDesktop else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.isVisible else { return }
+            self.collectionBehavior = Self.everywhere
+        }
+    }
+
+    /// A live change of the menu option. No new window, no sound.
+    func applySpaces(onEveryDesktop: Bool) {
+        guard isVisible else { return }
+        collectionBehavior = onEveryDesktop ? Self.everywhere : Self.hereOnly
+    }
 }
 
 // MARK: - Break window
@@ -50,9 +76,14 @@ class GlassPanel: NSPanel {
 final class BreakWindow {
     let model = BreakModel()
 
-    private let panel = GlassPanel(size: NSSize(width: 420, height: 300))
+    private var panel = GlassPanel(size: NSSize(width: 420, height: 300))
     private let host: FirstMouseHostingView<BreakView>
     private(set) var isVisible = false
+
+    /// Follows the menu option. A card already up moves with it.
+    var showOnAllDesktops = true {
+        didSet { panel.applySpaces(onEveryDesktop: showOnAllDesktops) }
+    }
 
     init() {
         host = FirstMouseHostingView(rootView: BreakView(model: model))
@@ -70,10 +101,16 @@ final class BreakWindow {
         model.appeared = false
         model.onBack = onBack
 
+        // A panel that was ordered out and back in can stay bound to the desktop
+        // it first appeared on. Every card gets a new window instead, and the
+        // old one goes out first so there is never more than one.
+        panel.orderOut(nil)
+        panel = makePanel()
+
         panel.setContentSize(host.fittingSize)
         centerOnPointerScreen()
         panel.alphaValue = 0
-        panel.orderFrontRegardless()
+        panel.present(onEveryDesktop: showOnAllDesktops)
         isVisible = true
 
         NSAnimationContext.runAnimationGroup { context in
@@ -85,6 +122,12 @@ final class BreakWindow {
         DispatchQueue.main.async { [weak self] in
             self?.model.appeared = true
         }
+    }
+
+    private func makePanel() -> GlassPanel {
+        let panel = GlassPanel(size: NSSize(width: 420, height: 300))
+        panel.contentView = host
+        return panel
     }
 
     func update(remaining: TimeInterval, total: TimeInterval) {
@@ -150,13 +193,19 @@ final class PostureWindow {
     /// reminder never sits over your work.
     private static let untouchedLifetime: TimeInterval = 120
 
-    private let panel = GlassPanel(size: NSSize(width: 320, height: 60))
+    private var panel = GlassPanel(size: NSSize(width: 320, height: 60))
     private var model = PostureModel(message: "")
     private var host: FirstMouseHostingView<PostureView>
     private var fadeWork: DispatchWorkItem?
     private var generation = 0
     private(set) var isVisible = false
     var onDismiss: (() -> Void)?
+
+    /// Same option as the break card: it covers the whole app. A pill already up
+    /// moves with it.
+    var showOnAllDesktops = true {
+        didSet { panel.applySpaces(onEveryDesktop: showOnAllDesktops) }
+    }
 
     init() {
         host = FirstMouseHostingView(rootView: PostureView(model: model))
@@ -167,6 +216,16 @@ final class PostureWindow {
         }
     }
 
+    private func makePanel() -> GlassPanel {
+        let panel = GlassPanel(size: NSSize(width: 320, height: 60))
+        panel.hasShadow = false
+        panel.contentView = host
+        host.onMouseDown = { [weak self] in
+            self?.dismiss()
+        }
+        return panel
+    }
+
     func show(message: String) {
         generation += 1
         let mine = generation
@@ -175,12 +234,19 @@ final class PostureWindow {
         model = PostureModel(message: message)
         host.rootView = PostureView(model: model)
         host.layoutSubtreeIfNeeded()
+
+        // Same reason as the break card: a reused panel can stay bound to the
+        // desktop it first appeared on, so a fresh window goes up and the old
+        // one goes out first.
+        panel.orderOut(nil)
+        panel = makePanel()
+
         panel.setContentSize(host.fittingSize)
         let restingFrame = frameUnderNotch()
 
         panel.setFrame(restingFrame, display: false)
         panel.alphaValue = 0
-        panel.orderFrontRegardless()
+        panel.present(onEveryDesktop: showOnAllDesktops)
         isVisible = true
 
         NSAnimationContext.runAnimationGroup { context in

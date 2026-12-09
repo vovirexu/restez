@@ -138,6 +138,7 @@ do {
     checkEqual(settings.postureIntervalMinutes, 5, "default posture interval")
     check(!settings.paused, "not paused by default")
     check(settings.bellEnabled, "bell on by default")
+    check(settings.showOnAllDesktops, "reminders on all desktops by default")
     check(settings.startAtLogin, "starts at login by default")
     check(!settings.loginAttempted, "login is not attempted before launch")
 }
@@ -149,6 +150,7 @@ do {
     first.postureIntervalMinutes = 10
     first.paused = true
     first.bellEnabled = false
+    first.showOnAllDesktops = false
 
     let second = Settings(defaults: defaults)
     checkEqual(second.breakIntervalMinutes, 10, "interval survives a relaunch")
@@ -156,6 +158,7 @@ do {
     checkEqual(second.postureIntervalMinutes, 10, "posture survives a relaunch")
     check(second.paused, "pause survives a relaunch")
     check(!second.bellEnabled, "bell choice survives a relaunch")
+    check(!second.showOnAllDesktops, "desktop choice survives a relaunch")
 }
 
 do {
