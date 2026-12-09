@@ -42,4 +42,4 @@ shot() {
 
 shot break 1600 1000
 shot done 1600 1000
-shot posture 1600 720
+shot posture 1600 600

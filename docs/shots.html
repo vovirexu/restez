@@ -172,11 +172,12 @@ function pill(top = 46) {
   </div>`;
 }
 
-// The pill sits under the notch, so this shot is a 2× crop of a narrow slice
-// of the screen. Scaling the whole top strip keeps the gap, bar and type in
-// the same proportion as the real thing.
-function postureScene(z = 2, w = 800, h = 450) {
-  return `<div class="zoom" style="width:${w}px;height:${h}px;transform:scale(${z})">${menubar(true)}${pill(46)}</div>`;
+// The pill sits under the notch. The whole top strip is magnified by one
+// factor, so the bar, the notch and the pill keep the proportions of a real
+// screen: a 1200pt-wide display at 1.33×, notch 190pt (15.8%), pill 254pt.
+function postureScene(canvasW = 1600, sliceW = 1067, sliceH = 427) {
+  const z = canvasW / sliceW;
+  return `<div class="zoom" style="width:${sliceW}px;height:${sliceH}px;transform:scale(${z})">${menubar()}${pill(46)}</div>`;
 }
 
 const shots = [
@@ -191,9 +192,9 @@ const shots = [
     html: `<div class="wp" style="--by:52%"></div><div class="vig"></div>${doneCard('scale(2.05)')}`,
   },
   {
-    id: 'posture', w: 1600, h: 720, by: '58%',
+    id: 'posture', w: 1600, h: 600, by: '58%',
     cap: 'Posture pill',
-    html: `<div class="wp" style="--by:58%"></div><div class="vig"></div>${postureScene(2, 800, 360)}`,
+    html: `<div class="wp" style="--by:58%"></div><div class="vig"></div>${postureScene(1600, 1200, 450)}`,
   },
 ];
 
