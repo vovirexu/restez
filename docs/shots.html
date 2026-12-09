@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>restez — shots</title>
+<!--
+  Source for the README images. Every measurement below is copied from the
+  SwiftUI views in Sources/restez; change one, change both.
+
+  Preview all:  open docs/shots.html
+  Export one:   docs/shots.html?shot=break   (then screenshot at 1600 wide)
+
+  docs/export.sh does the export with the Chromium that ships with Playwright.
+-->
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #0a0f0c; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; color: #fff; }
+
+  .sheet { display: grid; gap: 22px; padding: 24px; max-width: 1400px; margin: 0 auto; }
+  .cell .frame { position: relative; width: 100%; overflow: hidden; border-radius: 14px; background: #0a0f0c; }
+  .cell .canvas { position: absolute; top: 0; left: 0; transform-origin: 0 0; overflow: hidden; }
+  .cap { font-size: 12px; color: rgba(255,255,255,.45); margin: 7px 0 0 2px; }
+
+  /* Export: one canvas, no chrome. */
+  body.single { background: transparent; }
+  body.single .sheet { display: block; padding: 0; max-width: none; }
+  body.single .cap { display: none; }
+  body.single .frame { border-radius: 0; }
+  body.single .shot { display: none; }
+  body.single .shot.on { display: block; }
+
+  .wp {
+    position: absolute; inset: 0;
+    background-image: url(wallpaper.jpg);
+    background-size: cover;
+    background-position: center var(--by, 40%);
+    filter: saturate(1.06) contrast(1.02);
+  }
+  .vig {
+    position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(82% 74% at 50% 46%, transparent 46%, rgba(0,0,0,.34) 100%);
+  }
+
+  /* Menu bar: 30pt tall, notch 190 wide. */
+  .mb {
+    position: absolute; top: 0; left: 0; right: 0; height: 30px; z-index: 5;
+    display: flex; align-items: center; gap: 18px; padding: 0 16px;
+    font-size: 13px; color: rgba(255,255,255,.88);
+    background: rgba(12,16,13,.38);
+    -webkit-backdrop-filter: blur(26px) saturate(160%);
+    backdrop-filter: blur(26px) saturate(160%);
+    border-bottom: .5px solid rgba(255,255,255,.10);
+  }
+  .mb .app { font-weight: 600; }
+  .mb .right { margin-left: auto; display: flex; align-items: center; gap: 16px; color: rgba(255,255,255,.82); }
+  .mb .status { display: flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 500; font-variant-numeric: tabular-nums; padding: 3px 6px; border-radius: 5px; }
+  .mb .clock { font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .notch {
+    position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+    width: 190px; height: 30px; background: #050806;
+    border-radius: 0 0 14px 14px; z-index: 6;
+  }
+
+  /* Break card: 360 content + 26 padding, 28 corner. */
+  .card {
+    position: absolute; left: 50%; top: 50%; width: 360px; padding: 26px;
+    box-sizing: content-box; border-radius: 28px; color: #fff; transform-origin: center;
+    background: linear-gradient(155deg, rgba(255,255,255,.18), rgba(255,255,255,.05));
+    -webkit-backdrop-filter: blur(40px) saturate(190%);
+    backdrop-filter: blur(40px) saturate(190%);
+    border: .5px solid rgba(255,255,255,.28);
+    box-shadow: 0 40px 90px -26px rgba(0,0,0,.75),
+                0 1px 0 0 rgba(255,255,255,.34) inset,
+                0 -1px 0 0 rgba(255,255,255,.08) inset;
+  }
+  .card .head { display: flex; align-items: center; gap: 12px; }
+  .glyph {
+    width: 36px; height: 36px; flex: none; border-radius: 50%;
+    display: grid; place-items: center;
+    background: rgba(255,255,255,.12); border: .5px solid rgba(255,255,255,.12);
+    color: rgba(255,255,255,.94);
+  }
+  .h { font-size: 15.5px; font-weight: 600; letter-spacing: -.01em; line-height: 1.2; }
+  .sub { font-size: 12.5px; color: rgba(255,255,255,.60); margin-top: 2px; }
+  .tip { font-size: 14.5px; line-height: 1.36; color: rgba(255,255,255,.94); margin: 16px 0 0; }
+  .count { display: flex; align-items: baseline; gap: 7px; margin-top: 18px; }
+  .num { font-size: 40px; font-weight: 300; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .left { font-size: 12px; color: rgba(255,255,255,.58); }
+  .track { margin-top: 14px; height: 3px; border-radius: 3px; background: rgba(255,255,255,.18); overflow: hidden; }
+  .track i { display: block; height: 100%; border-radius: 3px; background: rgba(255,255,255,.75); }
+  .card.done { text-align: center; }
+  .card.done .glyph { margin: 0 auto; }
+  .card.done .h { margin-top: 14px; }
+  .btn {
+    margin: 22px auto 0; display: inline-flex; align-items: center; gap: 7px;
+    padding: 9px 18px; border-radius: 999px;
+    background: rgba(255,255,255,.95); color: #0b0f0c; font-size: 13px; font-weight: 600;
+  }
+
+  /* Posture pill: 9pt dot, 20/13 padding, capsule. The glow is a sibling:
+     a backdrop-filter on the pill would paint over its own child. */
+  .pillwrap { position: absolute; left: 50%; transform: translateX(-50%); }
+  .glow {
+    position: absolute; left: 8%; right: 8%; bottom: -12px; height: 26px;
+    border-radius: 999px; background: #ff7a45; opacity: .55; filter: blur(20px);
+  }
+  .pill {
+    position: relative;
+    display: inline-flex; align-items: center; gap: 11px;
+    padding: 13px 20px; border-radius: 999px; color: #fff;
+    font-size: 14px; font-weight: 500; white-space: nowrap;
+    background: linear-gradient(160deg, rgba(255,255,255,.20), rgba(255,255,255,.07));
+    -webkit-backdrop-filter: blur(34px) saturate(190%);
+    backdrop-filter: blur(34px) saturate(190%);
+    border: .5px solid rgba(255,255,255,.30);
+    box-shadow: 0 18px 40px -16px rgba(0,0,0,.70),
+                0 1px 0 0 rgba(255,255,255,.38) inset;
+  }
+  .zoom { position: absolute; top: 0; left: 0; transform-origin: top left; }
+  .dot {
+    width: 9px; height: 9px; flex: none; border-radius: 50%; background: #ff7a45;
+    box-shadow: 0 0 7px rgba(255,122,69,.85), 0 0 18px rgba(255,122,69,.40);
+  }
+</style>
+</head>
+<body>
+<main class="sheet" id="sheet"></main>
+
+<script>
+const eye = (s = 15, w = 1.7) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round"><path d="M2.2 12S6 5.6 12 5.6 21.8 12 21.8 12 18 18.4 12 18.4 2.2 12 2.2 12Z"/><circle cx="12" cy="12" r="3.1"/></svg>`;
+const check = (s = 15) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5 9.5 17.5 19.5 7"/></svg>`;
+const arrow = (s = 12) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M12 5l7 7-7 7"/></svg>`;
+const apple = `<svg width="13" height="15" viewBox="0 0 24 28" fill="currentColor"><path d="M16.7 14.8c0-2.6 2.1-3.9 2.2-4-1.2-1.8-3.1-2-3.8-2-1.6-.2-3.2 1-4 1-.8 0-2.1-1-3.4-1-1.8 0-3.4 1-4.3 2.6-1.8 3.2-.5 7.9 1.3 10.5.9 1.3 1.9 2.7 3.3 2.6 1.3 0 1.8-.8 3.4-.8s2 .8 3.4.8c1.4 0 2.3-1.3 3.2-2.6.7-1 1-2 1.3-2.9-.1 0-2.6-1-2.6-4.2zM14.2 5.2c.7-.9 1.2-2.1 1.1-3.3-1.1 0-2.4.7-3.2 1.6-.7.8-1.3 2-1.1 3.2 1.2.1 2.4-.6 3.2-1.5z"/></svg>`;
+const wifi = `<svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M1 4.2a10.5 10.5 0 0 1 14 0"/><path d="M3.6 6.9a6.8 6.8 0 0 1 8.8 0"/><circle cx="8" cy="10.2" r=".8" fill="currentColor" stroke="none"/></svg>`;
+const battery = `<svg width="23" height="12" viewBox="0 0 25 12" fill="none"><rect x=".6" y=".6" width="20" height="10.8" rx="3.2" stroke="currentColor" stroke-opacity=".55"/><rect x="2.4" y="2.4" width="14" height="7.2" rx="1.8" fill="currentColor"/><path d="M22.4 4.2v3.6" stroke="currentColor" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/></svg>`;
+
+// compact: the posture shot is a 2× crop of an 800pt slice, so the left menu
+// stops before the notch instead of running under it.
+function menubar(compact = false) {
+  const left = compact ? ['File', 'Edit'] : ['File', 'Edit', 'View', 'Window', 'Help'];
+  return `<div class="mb">${apple}<span class="app">Finder</span>${left.map(t => `<span>${t}</span>`).join('')}
+    <div class="right">${wifi}${battery}<span class="status">${eye(13, 1.8)}<span>18</span></span><span class="clock">Tue 9:41</span></div>
+  </div><div class="notch"></div>`;
+}
+
+function restingCard(extra = '') {
+  return `<div class="card" style="transform: translate(-50%,-50%) ${extra}">
+    <div class="head"><div class="glyph">${eye(15)}</div>
+      <div><div class="h">Rest your eyes</div><div class="sub">Break · 1 minute</div></div></div>
+    <p class="tip">Look at something 20 feet away until the count runs out.</p>
+    <div class="count"><span class="num">0:41</span><span class="left">left</span></div>
+    <div class="track"><i style="width:68%"></i></div>
+  </div>`;
+}
+
+function doneCard(extra = '') {
+  return `<div class="card done" style="transform: translate(-50%,-50%) ${extra}">
+    <div class="glyph">${check(16)}</div>
+    <div class="h">Break's over</div>
+    <div class="sub">Next break in 20 minutes</div>
+    <p class="tip">Eyes rested, shoulders back. Pick up where you left off.</p>
+    <div class="btn">Back to it ${arrow()}</div>
+  </div>`;
+}
+
+function pill(top = 46) {
+  return `<div class="pillwrap" style="top:${top}px">
+    <div class="glow"></div>
+    <div class="pill"><span class="dot"></span>Posture check — sit tall</div>
+  </div>`;
+}
+
+// The pill sits under the notch, so this shot is a 2× crop of a narrow slice
+// of the screen. Scaling the whole top strip keeps the gap, bar and type in
+// the same proportion as the real thing.
+function postureScene(z = 2, w = 800, h = 450) {
+  return `<div class="zoom" style="width:${w}px;height:${h}px;transform:scale(${z})">${menubar(true)}${pill(46)}</div>`;
+}
+
+const shots = [
+  {
+    id: 'break', w: 1600, h: 1000, by: '40%',
+    cap: 'Break card',
+    html: `<div class="wp" style="--by:40%"></div><div class="vig"></div>${restingCard('scale(2.1)')}`,
+  },
+  {
+    id: 'done', w: 1600, h: 1000, by: '52%',
+    cap: 'Break over',
+    html: `<div class="wp" style="--by:52%"></div><div class="vig"></div>${doneCard('scale(2.05)')}`,
+  },
+  {
+    id: 'posture', w: 1600, h: 720, by: '58%',
+    cap: 'Posture pill',
+    html: `<div class="wp" style="--by:58%"></div><div class="vig"></div>${postureScene(2, 800, 360)}`,
+  },
+];
+
+const wanted = new URLSearchParams(location.search).get('shot');
+if (wanted) document.body.classList.add('single');
+
+const sheet = document.getElementById('sheet');
+sheet.innerHTML = shots.map(s => `
+  <section class="cell">
+    <div class="shot ${wanted === s.id ? 'on' : ''}">
+      <div class="frame">
+        <div class="canvas" data-w="${s.w}" data-h="${s.h}" style="width:${s.w}px;height:${s.h}px">${s.html}</div>
+      </div>
+    </div>
+    <div class="cap">${s.cap}</div>
+  </section>`).join('');
+
+function fit() {
+  for (const frame of document.querySelectorAll('.frame')) {
+    const canvas = frame.querySelector('.canvas');
+    const k = frame.clientWidth / (+canvas.dataset.w);
+    frame.style.height = ((+canvas.dataset.h) * k) + 'px';
+    canvas.style.transform = `scale(${k})`;
+  }
+}
+new ResizeObserver(fit).observe(document.body);
+fit();
+</script>
+</body>
+</html>
