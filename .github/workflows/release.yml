@@ -1,0 +1,30 @@
+name: release
+
+# Push a tag like v1.0.0 and this builds dist/restez.zip on a macOS 26 runner,
+# signs it ad-hoc, and attaches it to a GitHub release. install.sh reads the
+# latest release, so the one-line installer keeps working after every tag.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Checks
+        run: make test
+
+      - name: Build the zip
+        run: make dist
+
+      - name: Publish the release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/restez.zip
+          generate_release_notes: true

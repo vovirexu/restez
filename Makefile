@@ -9,7 +9,7 @@ CONFIG   := release
 # specs, so ask for the native one explicitly.
 SPM      := swift build --build-system native
 
-.PHONY: build test bundle run install uninstall clean
+.PHONY: build test bundle run install uninstall dist clean
 
 build:
 	$(SPM) -c $(CONFIG) --product $(APP)
@@ -32,6 +32,21 @@ install: bundle
 	rm -rf /Applications/$(BUNDLE)
 	cp -R $(BUNDLE) /Applications/
 	open /Applications/$(BUNDLE)
+
+# The zip a GitHub release carries: one universal app, ad-hoc signed so no
+# machine's identity travels in it. install.sh downloads this file.
+dist:
+	rm -rf dist $(BUNDLE)
+	mkdir -p dist
+	$(SPM) -c $(CONFIG) --product $(APP)
+	$(SPM) -c $(CONFIG) --product $(APP) --triple x86_64-apple-macosx26.0 --scratch-path .build/x86
+	lipo -create .build/$(CONFIG)/$(APP) .build/x86/$(CONFIG)/$(APP) -output dist/$(APP)
+	mkdir -p $(BUNDLE)/Contents/MacOS $(BUNDLE)/Contents/Resources
+	cp dist/$(APP) $(BUNDLE)/Contents/MacOS/$(APP)
+	cp Info.plist $(BUNDLE)/Contents/Info.plist
+	codesign --force --sign - --identifier app.restez $(BUNDLE)
+	ditto -c -k --keepParent $(BUNDLE) dist/restez.zip
+	@echo "dist/restez.zip ready"
 
 uninstall:
 	-pkill -x $(APP)

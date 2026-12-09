@@ -1,3 +1,4 @@
 .build/
 restez.app/
 .DS_Store
+dist/
