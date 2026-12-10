@@ -53,7 +53,7 @@ struct BreakView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Rest your eyes")
                         .font(.system(size: 15.5, weight: .semibold))
-                    Text("Break · \(ClockText.length(model.totalSeconds / 60))")
+                    Text("Break · \(ClockText.length(seconds: model.totalSeconds))")
                         .font(.system(size: 12.5))
                         .foregroundStyle(.secondary)
                 }

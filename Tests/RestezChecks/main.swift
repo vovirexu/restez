@@ -97,6 +97,9 @@ checkEqual(ClockText.countdown(0), "0:00", "zero countdown format")
 
 checkEqual(ClockText.length(1), "1 minute", "singular minute")
 checkEqual(ClockText.length(5), "5 minutes", "plural minutes")
+checkEqual(ClockText.length(seconds: 30), "30 seconds", "short break reads in seconds")
+checkEqual(ClockText.length(seconds: 60), "1 minute", "a full minute still reads as a minute")
+checkEqual(ClockText.length(seconds: 180), "3 minutes", "three minute break")
 
 // MARK: - Rotation
 
@@ -134,8 +137,9 @@ let defaults = UserDefaults(suiteName: suiteName)!
 do {
     let settings = Settings(defaults: defaults)
     checkEqual(settings.breakIntervalMinutes, 20, "default break interval")
-    checkEqual(settings.breakLengthMinutes, 1, "default break length")
+    checkEqual(settings.breakLengthSeconds, 60, "default break length")
     checkEqual(settings.postureIntervalMinutes, 5, "default posture interval")
+    check(settings.postureEnabled, "posture checks on by default")
     check(!settings.paused, "not paused by default")
     check(settings.bellEnabled, "bell on by default")
     check(settings.showOnAllDesktops, "reminders on all desktops by default")
@@ -146,16 +150,17 @@ do {
 do {
     let first = Settings(defaults: defaults)
     first.breakIntervalMinutes = 10
-    first.breakLengthMinutes = 4
-    first.postureIntervalMinutes = 10
+    first.breakLengthSeconds = 120
+    first.postureIntervalMinutes = 0
     first.paused = true
     first.bellEnabled = false
     first.showOnAllDesktops = false
 
     let second = Settings(defaults: defaults)
     checkEqual(second.breakIntervalMinutes, 10, "interval survives a relaunch")
-    checkEqual(second.breakLengthMinutes, 4, "length survives a relaunch")
-    checkEqual(second.postureIntervalMinutes, 10, "posture survives a relaunch")
+    checkEqual(second.breakLengthSeconds, 120, "length survives a relaunch")
+    checkEqual(second.postureIntervalMinutes, 0, "posture off survives a relaunch")
+    check(!second.postureEnabled, "posture stays off after a relaunch")
     check(second.paused, "pause survives a relaunch")
     check(!second.bellEnabled, "bell choice survives a relaunch")
     check(!second.showOnAllDesktops, "desktop choice survives a relaunch")
@@ -166,7 +171,16 @@ do {
     defaults.set(0, forKey: Settings.Key.breakLength)
     let settings = Settings(defaults: defaults)
     check(Settings.breakIntervals.contains(settings.breakIntervalMinutes), "off-ladder interval snaps")
-    check(Settings.breakLengths.contains(settings.breakLengthMinutes), "off-ladder length snaps")
+    check(Settings.breakLengths.contains(settings.breakLengthSeconds), "off-ladder length snaps")
+}
+
+do {
+    let fresh = UserDefaults(suiteName: "app.restez.checks.migrate")!
+    fresh.removePersistentDomain(forName: "app.restez.checks.migrate")
+    fresh.set(4, forKey: Settings.Key.legacyBreakLength)
+    let settings = Settings(defaults: fresh)
+    checkEqual(settings.breakLengthSeconds, 180, "an old 4 minute break becomes 3 minutes")
+    fresh.removePersistentDomain(forName: "app.restez.checks.migrate")
 }
 
 do {

@@ -86,6 +86,12 @@ final class Updater {
         }
     }
 
+    /// True while the version row is only telling you nothing is waiting.
+    var isUpToDate: Bool {
+        if case .upToDate = state { return true }
+        return false
+    }
+
     /// What a click on the row does: install when one is waiting, otherwise
     /// look again.
     func act() {

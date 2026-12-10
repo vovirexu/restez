@@ -25,4 +25,9 @@ public enum ClockText {
     public static func length(_ minutes: Int) -> String {
         minutes == 1 ? "1 minute" : "\(minutes) minutes"
     }
+
+    /// "30 seconds" / "1 minute". Keeps the short break readable in a menu.
+    public static func length(seconds: Int) -> String {
+        seconds < 60 ? "\(seconds) seconds" : length(seconds / 60)
+    }
 }

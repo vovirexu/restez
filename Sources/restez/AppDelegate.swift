@@ -78,7 +78,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         if !settings.paused {
             untilBreak.start(at: now())
-            untilPosture.start(at: now())
+            if settings.postureEnabled {
+                untilPosture.start(at: now())
+            }
         }
 
         // Arm the login item once, for an installed copy. After that, a missing
@@ -143,7 +145,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         status.setUpdate(
             title: updater.menuTitle,
             enabled: updater.canAct,
-            tooltip: updater.menuTooltip
+            tooltip: updater.menuTooltip,
+            muted: updater.isUpToDate
         )
     }
 
@@ -263,6 +266,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             text = "0"
         }
         status.setMinutes(text, paused: settings.paused)
+
+        let icon: StatusItemController.Icon
+        if mode != .idle {
+            icon = .breakTime
+        } else if postureVisible {
+            icon = .posture
+        } else {
+            icon = .idle
+        }
+        status.setIcon(icon)
     }
 
     // MARK: Break
@@ -301,7 +314,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         untilPosture.reset(to: postureInterval)
         if !settings.paused && !suspended {
             untilBreak.start(at: stamp)
-            untilPosture.start(at: stamp)
+            if postureInterval > 0 {
+                untilPosture.start(at: stamp)
+            }
         }
         refreshStatus()
         scheduleNextWake()
@@ -326,7 +341,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: Posture
 
     private func showPosture() {
-        guard mode == .idle, !postureVisible, !settings.paused, !suspended else { return }
+        guard postureInterval > 0,
+              mode == .idle, !postureVisible, !settings.paused, !suspended else { return }
         postureVisible = true
         untilPosture.pause()
         postureWindow.show(message: postureRotator.next())
@@ -337,9 +353,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard postureVisible else { return }
         postureVisible = false
         untilPosture.reset(to: postureInterval)
-        if !settings.paused && !suspended {
+        if !settings.paused && !suspended && postureInterval > 0 {
             untilPosture.start(at: now())
         }
+        refreshStatus()
         scheduleNextWake()
     }
 
@@ -370,7 +387,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if appliedPostureInterval != settings.postureInterval {
             appliedPostureInterval = settings.postureInterval
             untilPosture.reset(to: settings.postureInterval)
-            if !settings.paused && !suspended && !postureVisible {
+            if !settings.postureEnabled {
+                postureWindow.dismissImmediately()
+                postureVisible = false
+            } else if !settings.paused && !suspended && !postureVisible {
                 untilPosture.start(at: stamp)
             }
         }
@@ -443,6 +463,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if mode == .idle, untilBreak.isFinished {
             untilBreak.reset(to: demoShort ? 8 : settings.breakInterval)
         }
+        refreshStatus()
         scheduleNextWake()
     }
 
