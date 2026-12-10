@@ -5,6 +5,8 @@ BUNDLE   := restez.app
 IDENTITY ?= $(shell security find-identity -v -p codesigning 2>/dev/null | awk -F'"' 'NF>2{print $$2; exit}')
 SIGN_ID  := $(if $(IDENTITY),$(IDENTITY),-)
 CONFIG   := release
+# dmgbuild paints the installer window. Install it with pip3 install dmgbuild.
+DMGBUILD ?= dmgbuild
 # Optional: make dist VERSION=1.1.0 stamps the bundle without touching the plist.
 VERSION  ?=
 # Command line tools only: the newer default build system needs Xcode's build
@@ -35,8 +37,9 @@ install: bundle
 	cp -R $(BUNDLE) /Applications/
 	open /Applications/$(BUNDLE)
 
-# The zip a GitHub release carries: one universal app, ad-hoc signed so no
-# machine's identity travels in it. install.sh downloads this file.
+# The release carries two files: this zip for the in-app updater, and the DMG
+# people install from. One universal app, ad-hoc signed so no machine's
+# identity travels in it.
 dist:
 	rm -rf dist $(BUNDLE)
 	mkdir -p dist
@@ -52,7 +55,10 @@ dist:
 	fi
 	codesign --force --sign - --identifier app.restez $(BUNDLE)
 	ditto -c -k --keepParent $(BUNDLE) dist/restez.zip
-	@echo "dist/restez.zip ready"
+	@command -v "$(DMGBUILD)" >/dev/null 2>&1 || { \
+		echo "dmgbuild is missing. Install it with: python3 -m pip install --user dmgbuild" >&2; exit 1; }
+	"$(DMGBUILD)" -s docs/dmg-settings.py restez dist/restez.dmg
+	@echo "dist/restez.zip and dist/restez.dmg ready"
 
 uninstall:
 	-pkill -x $(APP)

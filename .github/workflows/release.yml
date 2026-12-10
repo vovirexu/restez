@@ -1,8 +1,8 @@
 name: release
 
-# Push a tag like v1.0.0 and this builds dist/restez.zip on a macOS 26 runner,
-# signs it ad-hoc, and attaches it to a GitHub release. install.sh reads the
-# latest release, so the one-line installer keeps working after every tag.
+# Push a tag like v1.0.1 and this builds restez.dmg and restez.zip on a macOS 26
+# runner, signs the app ad-hoc, and attaches both to a GitHub release. The DMG
+# is what people install from; the zip is what the in-app updater reads.
 
 on:
   push:
@@ -20,11 +20,19 @@ jobs:
       - name: Checks
         run: make test
 
-      - name: Build the zip
+      - name: Install dmgbuild
+        run: |
+          python3 -m venv "$RUNNER_TEMP/dmgvenv"
+          "$RUNNER_TEMP/dmgvenv/bin/pip" install --quiet dmgbuild
+          echo "$RUNNER_TEMP/dmgvenv/bin" >> "$GITHUB_PATH"
+
+      - name: Build the DMG and the zip
         run: make dist VERSION="${GITHUB_REF_NAME#v}"
 
       - name: Publish the release
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/restez.zip
+          files: |
+            dist/restez.dmg
+            dist/restez.zip
           generate_release_notes: true

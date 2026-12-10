@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>restez — dmg background</title>
+<!--
+  Background for the installer window (docs/dmg-background.png and @2x).
+  Finder draws the app and the Applications alias on top at the positions in
+  docs/dmg-settings.py; everything here is the ground they sit on.
+
+  Preview:  open docs/dmg.html
+  Export:   ./docs/export.sh dmg
+-->
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+
+  .dmg {
+    position: relative; width: 640px; height: 400px; overflow: hidden;
+    background: #000; color: #f7f1e6;
+  }
+  .mark {
+    position: absolute; left: 0; right: 0; top: 26px; text-align: center;
+    font-size: 15px; font-weight: 600; letter-spacing: -.015em; color: rgba(247, 241, 230, .88);
+  }
+  h1 {
+    position: absolute; left: 0; right: 0; top: 47px; margin: 0; text-align: center;
+    font-size: 23px; line-height: 1.15; font-weight: 600; letter-spacing: -.024em;
+    color: #f7f1e6;
+  }
+  .note {
+    position: absolute; left: 0; right: 0; top: 80px; text-align: center;
+    font-size: 12px; letter-spacing: .005em; color: rgba(247, 241, 230, .50);
+  }
+  .arrow {
+    position: absolute; left: 50%; top: 194px; transform: translate(-50%, -50%);
+    color: rgba(247, 241, 230, .30);
+  }
+  .foot {
+    position: absolute; left: 0; right: 0; bottom: 44px; text-align: center;
+    font-size: 11px; letter-spacing: .014em; color: rgba(247, 241, 230, .38);
+  }
+</style>
+</head>
+<body>
+<div class="dmg">
+
+  <div class="mark">restez</div>
+  <h1>Drag restez to Applications</h1>
+  <div class="note">Then open it. It lives in your menu bar.</div>
+
+  <svg class="arrow" width="86" height="30" viewBox="0 0 86 30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M2 15h78"/>
+    <path d="M68 5l12 10-12 10"/>
+  </svg>
+
+  <div class="foot">Free and open source · macOS 26 or later</div>
+</div>
+</body>
+</html>
