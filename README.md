@@ -1,4 +1,4 @@
-[![restez — twenty minutes on, one minute away](docs/hero.png?v=1)](https://github.com/vovirexu/restez/releases/latest)
+[![restez — twenty minutes on, one minute away](docs/hero.png?v=2)](https://github.com/vovirexu/restez/releases/latest)
 
 ## Install
 
