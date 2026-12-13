@@ -49,12 +49,12 @@ shot() {
   echo "$id.jpg  ${width}x${height}"
 }
 
-# The README hero lives in its own page: one 1600x1120 canvas.
+# The README hero lives in its own page: one 1600x1120 canvas, rendered at 2x.
 hero() {
-  "$CHROME" $CHROME_FLAGS \
+  "$CHROME" $CHROME_FLAGS --force-device-scale-factor=2 \
     --window-size=1600,1120 --virtual-time-budget=4000 \
     --screenshot="$PWD/hero.png" "file://$PWD/hero.html" >/dev/null 2>&1
-  sips -s format jpeg -s formatOptions 94 hero.png --out hero.jpg >/dev/null
+  sips -Z 1600 -s format jpeg -s formatOptions 90 hero.png --out hero.jpg >/dev/null
   rm hero.png
   echo "hero.jpg  1600x1120"
 }
@@ -64,7 +64,7 @@ social() {
   "$CHROME" $CHROME_FLAGS --force-device-scale-factor=2 \
     --window-size=1280,640 --virtual-time-budget=4000 \
     --screenshot="$PWD/social.png" "file://$PWD/social.html" >/dev/null 2>&1
-  sips -Z 1280 -s format jpeg -s formatOptions 94 social.png --out social.jpg >/dev/null
+  sips -Z 1280 -s format jpeg -s formatOptions 90 social.png --out social.jpg >/dev/null
   rm social.png
   echo "social.jpg  1280x640"
 }
