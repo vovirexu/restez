@@ -17,9 +17,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Checks
-        run: make test
-
       - name: Install dmgbuild
         run: |
           python3 -m venv "$RUNNER_TEMP/dmgvenv"

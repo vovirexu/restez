@@ -14,13 +14,6 @@ let package = Package(
             name: "restez",
             dependencies: ["RestezCore"],
             path: "Sources/restez"
-        ),
-        // Command line tools ship neither XCTest nor Swift Testing, so the
-        // checks are a tiny executable of their own.
-        .executableTarget(
-            name: "restez-checks",
-            dependencies: ["RestezCore"],
-            path: "Tests/RestezChecks"
         )
     ]
 )

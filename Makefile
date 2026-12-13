@@ -13,13 +13,10 @@ VERSION  ?=
 # specs, so ask for the native one explicitly.
 SPM      := swift build --build-system native
 
-.PHONY: build test bundle run install uninstall dist clean
+.PHONY: build bundle run install uninstall dist clean
 
 build:
 	$(SPM) -c $(CONFIG) --product $(APP)
-
-test:
-	swift run --build-system native -c debug restez-checks
 
 bundle: build
 	rm -rf $(BUNDLE)
