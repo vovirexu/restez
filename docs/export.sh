@@ -6,6 +6,7 @@
 #
 #   ./docs/export.sh          writes break.jpg, done.jpg, posture.jpg
 #   ./docs/export.sh hero     writes hero.jpg
+#   ./docs/export.sh social   writes social.jpg
 #   ./docs/export.sh dmg      writes dmg-background.png and @2x
 
 set -eu
@@ -58,6 +59,16 @@ hero() {
   echo "hero.jpg  1600x1120"
 }
 
+# The GitHub social preview: one 1280x640 canvas, rendered at 2x.
+social() {
+  "$CHROME" $CHROME_FLAGS --force-device-scale-factor=2 \
+    --window-size=1280,640 --virtual-time-budget=4000 \
+    --screenshot="$PWD/social.png" "file://$PWD/social.html" >/dev/null 2>&1
+  sips -Z 1280 -s format jpeg -s formatOptions 94 social.png --out social.jpg >/dev/null
+  rm social.png
+  echo "social.jpg  1280x640"
+}
+
 if [ "${1:-}" = "dmg" ]; then
   "$CHROME" $CHROME_FLAGS --force-device-scale-factor=2 \
     --window-size=640,400 --virtual-time-budget=4000 \
@@ -70,6 +81,11 @@ fi
 
 if [ "${1:-}" = "hero" ]; then
   hero
+  exit 0
+fi
+
+if [ "${1:-}" = "social" ]; then
+  social
   exit 0
 fi
 
