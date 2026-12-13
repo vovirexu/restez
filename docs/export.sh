@@ -5,7 +5,7 @@
 # Point CHROME at another build if you have one.
 #
 #   ./docs/export.sh          writes break.jpg, done.jpg, posture.jpg
-#   ./docs/export.sh hero     writes hero.jpg
+#   ./docs/export.sh hero     writes hero.png
 #   ./docs/export.sh social   writes social.jpg
 #   ./docs/export.sh dmg      writes dmg-background.png and @2x
 
@@ -49,14 +49,14 @@ shot() {
   echo "$id.jpg  ${width}x${height}"
 }
 
-# The README hero lives in its own page: one 1600x1120 canvas, rendered at 2x.
+# The README hero lives in its own page: one 1600x1120 canvas. PNG with alpha,
+# so the 20px corners show GitHub's background in either theme.
 hero() {
-  "$CHROME" $CHROME_FLAGS --force-device-scale-factor=2 \
+  "$CHROME" $CHROME_FLAGS --default-background-color=00000000 --force-device-scale-factor=2 \
     --window-size=1600,1120 --virtual-time-budget=4000 \
     --screenshot="$PWD/hero.png" "file://$PWD/hero.html" >/dev/null 2>&1
-  sips -Z 1600 -s format jpeg -s formatOptions 90 hero.png --out hero.jpg >/dev/null
-  rm hero.png
-  echo "hero.jpg  1600x1120"
+  sips -Z 1600 hero.png >/dev/null
+  echo "hero.png  1600x1120"
 }
 
 # The GitHub social preview: one 1280x640 canvas, rendered at 2x.
