@@ -1,10 +1,9 @@
 #!/bin/sh
-# Renders the README shots and the installer art from the HTML sources.
+# Renders the README hero, the social preview, and the installer art.
 #
 # Uses the Chromium that Playwright installs, or any Chrome on the Mac.
 # Point CHROME at another build if you have one.
 #
-#   ./docs/export.sh          writes break.jpg, done.jpg, posture.jpg
 #   ./docs/export.sh hero     writes hero.png
 #   ./docs/export.sh social   writes social.jpg
 #   ./docs/export.sh dmg      writes dmg-background.png and @2x
@@ -36,18 +35,6 @@ PROFILE="${TMPDIR:-/tmp}/restez-shots-profile"
 CHROME_FLAGS="--headless --no-sandbox --hide-scrollbars --use-mock-keychain
   --password-store=basic --no-first-run --no-default-browser-check
   --user-data-dir=$PROFILE"
-
-shot() {
-  id=$1
-  width=$2
-  height=$3
-  "$CHROME" $CHROME_FLAGS \
-    --window-size="$width,$height" --virtual-time-budget=4000 \
-    --screenshot="$PWD/$id.png" "file://$PWD/shots.html?shot=$id" >/dev/null 2>&1
-  sips -s format jpeg -s formatOptions 92 "$id.png" --out "$id.jpg" >/dev/null
-  rm "$id.png"
-  echo "$id.jpg  ${width}x${height}"
-}
 
 # The README hero lives in its own page: one 1600x1120 canvas. PNG with alpha,
 # so the 20px corners show GitHub's background in either theme.
@@ -88,7 +75,3 @@ if [ "${1:-}" = "social" ]; then
   social
   exit 0
 fi
-
-shot break 1600 1000
-shot done 1600 1000
-shot posture 1600 600
